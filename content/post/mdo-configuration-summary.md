@@ -103,7 +103,7 @@ Reference:
 		
 ### 10: Promote a think before you click mindset
 - [Attack simulation training](https://vand3rlinden.com/post/mdo-attack-simulation/)
-	- With Microsoft Defender for Office 365, you can create an attack simulation training to identify vulnerable users and mitigate potential threats before they impact your organization.
+	- With Microsoft Defender for Office 365, you can create attack simulation training to identify vulnerable users and mitigate potential threats before they impact your organization. Alongside technical defenses, an aware user adds valuable protection against social engineering attacks.
 	
 ### 11: Understand how inbound email works in Microsoft 365
 - [How inbound email works in Microsoft 365](https://vand3rlinden.com/post/mdo-handling-false-positives-false-negatives/)
