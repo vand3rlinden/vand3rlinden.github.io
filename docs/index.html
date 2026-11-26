@@ -195,12 +195,11 @@ NOTE: These recommendations mostly align with the strict recommendations of the 
     </h2>
   </header>
   <div class="entry-content">
-    <p> In this post, you will learn what Direct Send is, how attackers can abuse it, and how to block its use.
-Direct Send is a method used to send emails directly to Exchange Online hosted mailboxes from on-premises devices, applications, or third-party cloud services, using the MX record endpoint of your accepted domain in Exchange Online.
-This method assumes that SPF, DKIM, and DMARC are properly configured for your accepted domain. Any sender using Direct Send without being included in the SPF record of the accepted domain will already struggle to deliver messages successfully to your internal inboxes.
+    <p> In this post, you will learn what Direct Send is, how attackers can abuse it, and how to block its use with Reject Direct Send.
+What is Direct Send? Direct Send is a method used to send email directly to Exchange Online hosted mailboxes from on-premises devices, applications, or third-party cloud services, using your own accepted domain(s) in Exchange Online over your MX endpoint. Only the P1 MailFrom (envelope sender) is evaluated, the P2 From header is not checked.
 ...</p>
   </div>
-  <footer class="entry-footer"><span title='2025-08-07 15:03:37 +0200 CEST'>August 7, 2025</span>&nbsp;·&nbsp;5 min</footer>
+  <footer class="entry-footer"><span title='2025-08-07 15:03:37 +0200 CEST'>August 7, 2025</span>&nbsp;·&nbsp;6 min</footer>
   <a class="entry-link" aria-label="post link to Exchange Online: Reject Direct Send" href="https://vand3rlinden.com/post/exo-reject-direct-send/"></a>
 </article>
 

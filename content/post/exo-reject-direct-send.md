@@ -7,36 +7,61 @@ cover:
   image: /images/exo-reject-direct-send/exo-reject-direct-send-front.png
 ---
 
-> _In this post, you will learn what Direct Send is, how attackers can abuse it, and how to block its use._
+> _In this post, you will learn what Direct Send is, how attackers can abuse it, and how to block its use with Reject Direct Send._
 
-Direct Send is a method used to send emails directly to Exchange Online hosted mailboxes from on-premises devices, applications, or third-party cloud services, using the MX record endpoint of your accepted domain in Exchange Online.
+## What is Direct Send?
+Direct Send is a method used to send email directly to Exchange Online hosted mailboxes from on-premises devices, applications, or third-party cloud services, using your own accepted domain(s) in Exchange Online over your MX endpoint. Only the P1 `MailFrom` (envelope sender) is evaluated, the P2 `From` header is not checked.
 
-This method assumes that SPF, DKIM, and DMARC are properly configured for your accepted domain. Any sender using Direct Send without being included in the SPF record of the accepted domain will already struggle to deliver messages successfully to your internal inboxes.
-
-However, there are situations where a potentially malicious email can still be successfully delivered to internal mailboxes when Direct Send is enabled. For example:
+Many organizations do not need Direct Send at all, which turns it into an unnecessary path for bad actors to spoof your own accepted domains. Even when SPF, DKIM, and DMARC are properly configured, there are situations where a spoofed email can still be delivered to internal mailboxes when Direct Send is allowed. For example:
 - When SPF validation fails, the email can still be accepted if the [implicit email authentication](https://vand3rlinden.com/post/mdo-handling-false-positives-false-negatives/#how-inbound-email-works-in-microsoft-365) passes. This mechanism goes beyond traditional authentication methods by using additional signals to determine the final verdict for inbound messages.
 - If additional protections, such as **Spoof Intelligence** and the **Honor DMARC policy** settings (if a message is detected as Spoof by Spoof Intelligence) are not enabled in your anti-phishing policy.
 
-Since most tenants do not rely on Direct Send, Microsoft has introduced a setting **(in Public Preview)** to disable Direct Send. Turning off this feature helps block bad actors from spoofing your accepted domains in Exchange Online and sending emails to your internal mailboxes.
+## What does Reject Direct Send do?
+When enabled, Reject Direct Send blocks messages that are sent anonymously from an address in one of your accepted domains.
 
-## Direct Send and third-party services
-Direct Send traffic may include third-party services that you have authorized to use your domain, or email applications hosted on-premises. To ensure these messages are not rejected when Direct Send is disabled, they must be properly authenticated.
+Rejected messages receive the following response:
 
-This can be achieved using SMTP relay, along with a partner mail flow connector that matches either the certificate used to send the messages (recommended) or the source IP addresses.
+```
+550 5.7.68 TenantInboundAttribution; Direct Send not allowed for this organization from unauthorized sources
+```
 
-To configure SMTP relay, you can follow the guidance provided in the following Microsoft Learn articles:
+## Before you enable Reject Direct Send as an existing tenant
+Direct Send traffic may include third-party services that you have authorized to use your domain, or email applications hosted on-premises. To make sure these legitimate messages are not rejected once Reject Direct Send is enabled, they must be attributed to a connector:
 
-- [Configure a TLS certificate-based connector for SMTP relay (recommended)](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365#configure-a-tls-certificate-based-connector-for-smtp-relay) 
+1. **Identify legitimate senders**: Review the Direct Send (DRS) scenario in the **Change Optics Report** in the Exchange admin center (**Reports** > **Mail flow** > **Change Optics Report**). The SPF records of your accepted domains are another good starting point, since every sender that is allowed to send on behalf of your domain should already be documented there.
 
-- [Configure an IP address-based connector for SMTP relay](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365#configure-an-ip-address-based-connector-for-smtp-relay)
+2. **Create a partner inbound connector** for each legitimate sender, matching either the TLS certificate used to send the messages (recommended) or the source IP addresses. You can follow the guidance in the following Microsoft Learn articles:
+   - [Configure a TLS certificate-based connector for SMTP relay (recommended)](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365#configure-a-tls-certificate-based-connector-for-smtp-relay)
+   - [Configure an IP address-based connector for SMTP relay](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365#configure-an-ip-address-based-connector-for-smtp-relay)
 
+3. **Validate the connector attribution** for each partner by checking the message trace details of a message they sent:
 
-## Reject Direct Send with Exchange Online Powershell
-1. Connect to Exchange Online Powershell: `Connect-ExchangeOnline`
-2. Block Direct Send: `Set-OrganizationConfig -RejectDirectSend $true`
-3. Validate the status: `Get-OrganizationConfig | Select-Object Identity, RejectDirectSend`
+```
+Get-MessageTraceV2 -MessageId "<message ID>" | Get-MessageTraceDetailV2 | Format-List
+```
 
-If needed, you can roll back the change to allow Direct Send again: `Set-OrganizationConfig -RejectDirectSend $false`
+> **Known issue**: Messages forwarded by third-party services that do not use Sender Rewriting Scheme (SRS) will fail SPF when they return to your tenant. With Reject Direct Send enabled and no partner connector in place, these messages will be rejected.
+
+## Alternative: send authenticated email with an OAuth application
+A partner connector is the right fix for third-party services and on-premises mail servers. For your own applications, scripts and devices, it is often better to stop sending anonymous email altogether and **authenticate** instead. Microsoft recommends Modern authentication (OAuth) over Basic authentication, and Basic authentication for SMTP AUTH (client submission) in Exchange Online is being retired. You can authenticate an Entra ID app registration in two ways:
+
+- **Microsoft Graph API (recommended for applications)**: Use the [sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail) API with the `Mail.Send` application permission. The message is sent from a mailbox in your tenant, which means it is authenticated and never shows up as Direct Send traffic.
+- **SMTP AUTH with OAuth**: If the application or device can only speak SMTP but supports OAuth, use client SMTP submission (`smtp.office365.com`, port 587) with the `SMTP.SendAsApp` permission. See [Authenticate an IMAP, POP, or SMTP connection using OAuth](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth).
+
+> **Least privilege**: By default, the `Mail.Send` application permission allows the app to send email as **any** user in your tenant. Scope the app to only the mailbox(es) it needs with [RBAC for Applications in Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), which replaces the legacy Application Access Policies. Also prefer a certificate over a client secret for the app credentials.
+
+If your device or application cannot authenticate with OAuth at all, Microsoft points to alternatives such as [High Volume Email](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/high-volume-mails-m365) (internal recipients only), [Azure Communication Services Email](https://learn.microsoft.com/en-us/azure/communication-services/concepts/email/email-smtp-overview) (internal and external recipients), or SMTP relay with a partner connector as described above.
+
+## How to enable Reject Direct Send
+For existing tenants, Reject Direct Send is opt-in and disabled by default. For new tenants, Microsoft is rolling out Reject Direct Send **enabled by default**, without the option to disable it.
+
+To enable it, you need the **Organization Configuration** role:
+
+1. Connect to Exchange Online PowerShell: `Connect-ExchangeOnline`
+2. Enable Reject Direct Send: `Set-OrganizationConfig -RejectDirectSend $true`
+3. Validate the status: `Get-OrganizationConfig | Format-List RejectDirectSend`
+
+The change can take up to 30 minutes to propagate. If needed, you can roll back the change to allow Direct Send again: `Set-OrganizationConfig -RejectDirectSend $false`
 
 ## How an adversary can abuse DirectSend for Phishing
 For this test, I have set up a new demo tenant with the following configuration:
@@ -80,15 +105,10 @@ For this test, I used the same demo tenant, but this time with RejectDirectSend 
 
 ![IMAGE](/images/exo-reject-direct-send/exo-reject-direct-send-3.png)
 
-## Summary
-You may be hesitant to enable the Reject Direct Send feature due to a lack of visibility into whether Direct Send is currently used in your tenant. To help with this, Microsoft is working on a Direct Send traffic report, which will allow admins to identify any existing Direct Send usage and assess the potential impact of enabling the feature. Since Direct Send requires the outbound IP or range of the sender to be included in your SPF record, admins should already be in the habit of documenting each sender in their SPF configuration. If you are confident that Direct Send is not being used in your environment, you can safely enable the Reject Direct Send feature already.
-
-> I have already contacted Microsoft to ask if they have an ETA for their DirectSend traffic report, but unfortunately I have not received an answer yet. There are ways to query inbound email without a connector, but this will return all inbound email without a connector, not just DirectSend traffic. If you have another idea, or know more about the DirectSend traffic report Microsoft promised to create, feel free to send me a DM on LinkedIn or drop me an email. Thanks in advance!
-
 ## References
 - [Microsoft Learn - Direct Send Setup](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365#direct-send-send-mail-directly-from-your-device-or-application-to-microsoft-365-or-office-365)
-- [Microsoft Learn - Inbound email authentication in Microsoft 365](https://learn.microsoft.com/en-us/defender-office-365/email-authentication-about#inbound-email-authentication-for-mail-sent-to-microsoft-365)
-- [Microsoft Tech Community - More control over Direct Send](https://techcommunity.microsoft.com/blog/exchange/introducing-more-control-over-direct-send-in-exchange-online/4408790)
+- [Microsoft Tech Community - Reject Direct Send now Generally Available in Exchange Online](https://techcommunity.microsoft.com/blog/exchange/reject-direct-send-now-generally-available-in-exchange-online/4573787)
+- [Microsoft Learn - Authenticate an IMAP, POP, or SMTP connection using OAuth](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth)
 
 
 
