@@ -28,7 +28,8 @@ Rejected messages receive the following response:
 ## Before you enable Reject Direct Send as an existing tenant
 Direct Send traffic may include third-party services that you have authorized to use your domain, or email applications hosted on-premises. To make sure these legitimate messages are not rejected once Reject Direct Send is enabled, they must be attributed to a connector:
 
-1. **Identify legitimate senders**: Review the Direct Send (DRS) scenario in the **Change Optics Report** in the Exchange admin center (**Reports** > **Mail flow** > **Change Optics Report**). The SPF records of your accepted domains are another good starting point, since every sender that is allowed to send on behalf of your domain should already be documented there.
+1. **Identify legitimate senders**: Review the Direct Send (DRS) scenario in the **Change Optics Report** in the Exchange admin center (**Reports** > **Mail flow** > **Change Optics Report**), so you can identify legitimate senders before you enable the setting. 
+   1. Since Direct Send requires an SPF entry, checking the SPF records of your accepted domains is another good starting point, as every sender that is allowed to send on behalf of your domain should already be documented there.
 
 2. **Create a partner inbound connector** for each legitimate sender, matching either the TLS certificate used to send the messages (recommended) or the source IP addresses. You can follow the guidance in the following Microsoft Learn articles:
    - [Configure a TLS certificate-based connector for SMTP relay (recommended)](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365#configure-a-tls-certificate-based-connector-for-smtp-relay)
