@@ -129,7 +129,7 @@ include:_spf-ip.yourdomain.com
 > - **Any range size:** IP ranges with SPF macros only work on octet boundaries (`/8`, `/16`, `/24`), the `ip4` mechanism supports any CIDR range _(but you should avoid including IP ranges)_.
 > - **Easy to audit:** Every SPF checker and DMARC monitoring tool understands `ip4` mechanisms, unlike SPF macros for IP addresses.
 >
-> Also, hiding your IP addresses using the `%{i}` SPF macro in your SPF record is not a real benefit either, as they are visible in the `Received` headers of every email you send. Keep SPF macros for restricting a sending infrastructure to a static sender address with `%{l}`, which will be discussed in the next subject. 
+> Also, hiding your IP addresses using the `%{i}` SPF macro in your SPF record is not a real benefit either, as they are visible in the `Received` headers of every email you send. Keep SPF macros for restricting a sending infrastructure to a static sender address with the `%{l}` SPF macro, which will be discussed in the next subject. 
 
 ## Use an SPF macro to restrict a third-party service (sending infrastructure) to send from a specific address
 Third-party services like Salesforce and Zendesk are mostly limited to sending from a static sender address, such as `invoices@yourdomain.com` and `support@yourdomain.com`.
