@@ -155,7 +155,7 @@ To reduce the ***3 DNS Lookups*** to ***1 DNS Lookup***, we will use the SPF mac
 include:%{l}._spf.yourdomain.com
 ```
 
-> **CAUTION**: Always place the `{l}` SPF macro at the end of your SPF record, as SPF evaluation processes this macro last during policy validation. Placing it elsewhere can lead to SPF permerrors, regardless of any subsequent includes in your SPF record.
+> **CAUTION**: Always place the `{l}` SPF macro at the end of your SPF record, as SPF evaluation processes this macro last during policy validation. Placing it elsewhere can lead to a SPF `permerror`, regardless of any subsequent includes in your SPF record.
 
 2. Now we will create three new `TXT` records in the DNS zone of `yourdomain.com` to restrict Salesforce to only send from `invoices@yourdomain.com` and Zendesk to only send from `support@yourdomain.com`. The third `TXT` record will be our catch-all for any sender address evaluated by the `%{l}` SPF macro that has no record of its own.
 
@@ -163,7 +163,7 @@ include:%{l}._spf.yourdomain.com
 | ---                            | ---    | ---                                      |
 | `invoices._spf.yourdomain.com` | `TXT`  | `v=spf1 include:_spf.salesforce.com ~all`|
 | `support._spf.yourdomain.com`  | `TXT`  | `v=spf1 include:mail.zendesk.com ~all`   |
-|`*._spf.example.com`            |`TXT`   | `v=spf1 -all` _(without this catch-all, any sender address evaluated by the `%{l}` SPF macro that has no record of its own, one that isn't `invoices` or `support`, will result in an SPF `permerror`. With the catch-all in place, the evaluated sender address simply doesn't match, and SPF evaluation continues to the `all` mechanism of your main SPF record)_|
+| `*._spf.example.com`           | `TXT`  | `v=spf1 -all` _(without this catch-all, any sender address evaluated by the `%{l}` SPF macro that has no record of its own, one that isn't `invoices` or `support`, will result in an SPF `permerror`. With the catch-all in place, the evaluated sender address simply doesn't match, and SPF evaluation continues to the `all` mechanism of your main SPF record)_ |
 
 After setting up the above, Salesforce's sending servers can only send from `invoices@yourdomain.com` and Zendesk can only send from `support@yourdomain.com`. 
 
