@@ -316,6 +316,7 @@ To protect all non-sending domains, you should consider:
 - A **null MX** record _(so the domain refuses inbound email)_:
   - Name: `@`
   - Content: `.`
+  - Priority: `0`
   - Type: `MX`
 
 This protects all of your domains from phishers and spammers, as bad actors will actively look for unused domains to exploit.

@@ -103,29 +103,35 @@ If you look at the example above, we have ***2 DNS lookups*** left after cutting
 ## IP address management in your SPF record
 We successfully reduced the SPF record from ***9 DNS lookups*** to ***2 DNS lookups***, great job!
 
-Now, regarding IP addresses in the SPF record:
-IP addresses do not consume any DNS lookups and therefore they do not require DNS resolution. However, including many IPs can make your SPF record lengthy and difficult to manage.
+Now it is time for IP addresses management in the SPF record. IP addresses do not consume any DNS lookups and therefore they do not require DNS resolution. However, including many IPs can make your SPF record lengthy and difficult to manage.
 
-It is important to document each IP address and understand its origin. If you need to include many IPs (as discussed in this blog), consider offloading them to a separate include (e.g., `include:_spf.yourdomain.com`). This approach costs ***1 DNS lookup*** and helps keep your main SPF record more manageable.
+It is important to document each IP address and understand its origin. If you need to include many IPs, consider offloading them to a separate include (e.g., `include:_spf-ip.yourdomain.com`). This approach costs ***1 DNS lookup*** and helps keep your main SPF record more manageable.
 
 > **NOTE**: If you only have a small number of IP addresses to list, such as two or three, it is not strictly necessary to place them in a separate include. You can let them stay into your main SPF record. However, it is important to place the `ip4` mechanism always immediately after the `v=spf1` tag. While this approach is not technically required, it is considered a best practice because it improves SPF efficiency by enabling faster DNS evaluation of straightforward matches before more resource intensive mechanisms are processed.
 
 1. In the SPF record for `yourdomain.com`, add the following DNS lookup:
 ```
-include:_spf.yourdomain.com
+include:_spf-ip.yourdomain.com
 ```
 
-2. Now we create a new `TXT` record in the DNS zone of `yourdomain.com` listing the IP addresses.
+1. Now we create a new `TXT` record in the DNS zone of `yourdomain.com` listing the IP addresses.
 
-| Host                 | Type   | Value                                                                                                                |
-| ---                  | ---    | ---                                                                                                                  |
-| `_spf.yourdomain.com` | `TXT` | `v=spf1 ip4:11.222.33.444 ip4:44.33.222.111 ip4:22.33.444.555 ip4:55.66.777.8 ip4:88.99.999.99 ip4:99.88.777.66 ~all`|
+| Host                     | Type  | Value                                                                                                                |
+| ---                      | ---   | ---                                                                                                                  |
+| `_spf-ip.yourdomain.com` | `TXT` | `v=spf1 ip4:11.222.33.444 ip4:44.33.222.111 ip4:22.33.444.555 ip4:55.66.777.8 ip4:88.99.999.99 ip4:99.88.777.66 ~all`|
 
-> **CAUTION:** When the SPF record for your IP addresses reaches its limit of [two strings of 255 characters](https://vand3rlinden.com/post/spf-dkim-dmarc-explanation/#implementation-of-spf), it becomes inaccurate. You should avoid including too many IP addresses. While you can add another include, such as `_spf1.yourdomain.com`, at the cost of another DNS lookup, it is advisable to start segmenting this into subdomains. Also, get into the habit of documenting all of your IP addresses that send mail on behalf of your domain.
+> **CAUTION:** When the SPF record for your IP addresses reaches its limit of [two strings of 255 characters](https://vand3rlinden.com/post/spf-dkim-dmarc-explanation/#implementation-of-spf), it becomes inaccurate. You should avoid including too many IP addresses, wile you can add another include, such as `_spf-ip1.yourdomain.com`, at the cost of another DNS lookup, but it is advisable to start segmenting this into subdomains. Also, get into the habit of documenting all of your IP addresses that send mail on behalf of your domain.
 
-> **NOTE:** There is also an SPF macro for IP addresses, `%{i}`, this macro replace the IP address of the SMTP client that submitted the message. However, using two separate SPF macros _(because this blog already uses the macro `%{l}`)_ is not advisable due to the limit of two allowed void lookups (`NXDomain`). Even if you stay within the limit, there is still a risk of DNS timeouts due to slow DNS responses. Exceeding the limit will result in SPF `permerror`. Publishing an SPF policy that refers to data that does not exist in DNS is a poor practice and raises security concerns (see [RFC7208](https://www.rfc-editor.org/info/rfc7208) Section 4.6.4.).
+> **NOTE:** There is also an SPF macro for IP addresses, `%{i}`. This macro is replaced by the IP address of the SMTP client that submitted the message. While it may look like a flexible way to manage IP addresses, in my opinion a separate include with raw IP addresses, as described above, is more recommended, because:
+>
+> - **No void lookups:** With `exists:%{i}._spf-ip.yourdomain.com`, every unlisted IP address results in a void lookup (`NXDomain`), and exceeding the limit of two results in SPF `permerror`.
+> - **No fragile catch-alls:** `include:%{i}._spf-ip.yourdomain.com` avoids void lookups, but needs a wildcard catch-all (`v=spf1 -all`) on every intermediate DNS level, one missing catch-all results in SPF `permerror`.
+> - **Any range size:** IP ranges with SPF macros only work on octet boundaries (`/8`, `/16`, `/24`), the `ip4` mechanism supports any CIDR range _(but you should avoid including IP ranges)_.
+> - **Easy to audit:** Every SPF checker and DMARC monitoring tool understands `ip4` mechanisms, unlike SPF macros for IP addresses.
+>
+> Also, hiding your IP addresses using the `%{i}` SPF macro in your SPF record is not a real benefit either, as they are visible in the `Received` headers of every email you send. Keep SPF macros for restricting a sending infrastructure to a static sender address with `%{l}`, which will be discussed in the next subject. 
 
-## Use an SPF macro to restrict a third-party service to send from a specific address
+## Use an SPF macro to restrict a third-party service (sending infrastructure) to send from a specific address
 Third-party services like Salesforce and Zendesk are mostly limited to sending from a static sender address, such as `invoices@yourdomain.com` and `support@yourdomain.com`.
 So it is unnecessary to have `include:_spf.salesforce.com` and `include:mail.zendesk.com` cost ***3 DNS Lookups*** in the SPF record on `yourdomain.com`.
 
@@ -151,12 +157,13 @@ include:%{l}._spf.yourdomain.com
 
 > **CAUTION**: Always place the `{l}` SPF macro at the end of your SPF record, as SPF evaluation processes this macro last during policy validation. Placing it elsewhere can lead to SPF permerrors, regardless of any subsequent includes in your SPF record.
 
-2. Now we will create two new `TXT` records in the DNS zone of `yourdomain.com` to restrict Salesforce to only send from `invoices@yourdomain.com` and Zendesk to only send from `support@yourdomain.com`.
+2. Now we will create three new `TXT` records in the DNS zone of `yourdomain.com` to restrict Salesforce to only send from `invoices@yourdomain.com` and Zendesk to only send from `support@yourdomain.com`. The third `TXT` record will be our catch-all for any sender address evaluated by the `%{l}` SPF macro that has no record of its own.
 
 | Host                           | Type   | Value                                    |
 | ---                            | ---    | ---                                      |
 | `invoices._spf.yourdomain.com` | `TXT`  | `v=spf1 include:_spf.salesforce.com ~all`|
 | `support._spf.yourdomain.com`  | `TXT`  | `v=spf1 include:mail.zendesk.com ~all`   |
+|`*._spf.example.com`            |`TXT`   | `v=spf1 -all` _(without this catch-all, any sender address evaluated by the `%{l}` SPF macro that has no record of its own, one that isn't `invoices` or `support`, will result in an SPF `permerror`. With the catch-all in place, the evaluated sender address simply doesn't match, and SPF evaluation continues to the `all` mechanism of your main SPF record)_|
 
 After setting up the above, Salesforce's sending servers can only send from `invoices@yourdomain.com` and Zendesk can only send from `support@yourdomain.com`. 
 
@@ -178,38 +185,43 @@ After setting up the above, Salesforce's sending servers can only send from `inv
 
 Instead of ***9 DNS lookups*** before cleaning, the cleaned SPF record has only ***3 DNS lookups*** with SPF macros:
 ```
-v=spf1 include:spf.protection.outlook.com include:_spf.yourdomain.com include:%{l}._spf.yourdomain.com ~all
+v=spf1 include:spf.protection.outlook.com include:_spf-ip.yourdomain.com include:%{l}._spf.yourdomain.com ~all
 ```
 
 Final computation of DNS lookups:
 
 - Main domain: `yourdomain.com` (3 of the 10 allowed DNS lookups)
+
 | DNS Lookup                           | Count                                  |
 | -----------                          | -----------                            |
 | `include:spf.protection.outlook.com` | 1 DNS Lookup                           |
-| `include:_spf.yourdomain.com`        | 1 DNS Lookup for the IP addresses      |
+| `include:_spf-ip.yourdomain.com`     | 1 DNS Lookup for the IP addresses      |
 | `include:%{l}._spf.yourdomain.com`   | 1 DNS Lookup for Salesforce and Zendesk|
 | Total:                               | 3 DNS Lookups                          |
 
 - Sub domain: `invoices._spf.yourdomain.com` (SPF Macro subdomain)
+
 | DNS Lookup                           | Count                                  |
 | -----------                          | -----------                            |
 | `include:_spf.salesforce.com`        | 2 DNS Lookups                          |
 | Total:                               | 2 DNS Lookups                          |
 
 - Sub domain: `support._spf.yourdomain.com` (SPF Macro subdomain)
+
 | DNS Lookup                           | Count                                  |
 | -----------                          | -----------                            |
 | `include:mail.zendesk.com`           | 1 DNS Lookups                          |
 | Total:                               | 1 DNS Lookups                          |
 
 - Sub domain: `app1.yourdomain.com` (direct subdomain)
+
 | DNS Lookup                           | Count                                  |
 | -----------                          | -----------                            |
 | `include:_spf.app1.com`              | 2 DNS Lookups                          |
 | Total:                               | 2 DNS Lookups                          |
 
 - Sub domain: `app2.yourdomain.com` (direct subdomain)
+
 | DNS Lookup                           | Count                                  |
 | -----------                          | -----------                            |
 | `include:_spf.app2.com`              | 2 DNS Lookups                          |
