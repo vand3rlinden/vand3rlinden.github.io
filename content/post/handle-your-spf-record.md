@@ -163,7 +163,7 @@ include:%{l}._spf.yourdomain.com
 | ---                            | ---    | ---                                      |
 | `invoices._spf.yourdomain.com` | `TXT`  | `v=spf1 include:_spf.salesforce.com ~all`|
 | `support._spf.yourdomain.com`  | `TXT`  | `v=spf1 include:mail.zendesk.com ~all`   |
-| `*._spf.example.com`           | `TXT`  | `v=spf1 -all` _(without this catch-all, any sender address evaluated by the `%{l}` SPF macro that has no record of its own, one that isn't `invoices` or `support`, will result in an SPF `permerror`. With the catch-all in place, the evaluated sender address simply doesn't match, and SPF evaluation continues to the `all` mechanism of your main SPF record)_ |
+| `*._spf.yourdomain.com`           | `TXT`  | `v=spf1 -all` _(without this catch-all, any sender address evaluated by the `%{l}` SPF macro that has no record of its own, one that isn't `invoices` or `support`, will result in an SPF `permerror`. With the catch-all in place, the evaluated sender address simply doesn't match, and SPF evaluation continues to the `all` mechanism of your main SPF record)_ |
 
 After setting up the above, Salesforce's sending servers can only send from `invoices@yourdomain.com` and Zendesk can only send from `support@yourdomain.com`. 
 
